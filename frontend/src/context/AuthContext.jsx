@@ -5,22 +5,34 @@ const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem('user')
-    return stored ? JSON.parse(stored) : null
+    try {
+      const stored = localStorage.getItem('user')
+      if (!stored || stored === 'undefined' || stored === 'null') {
+        return null
+      }
+      return JSON.parse(stored)
+    } catch {
+      localStorage.removeItem('user')
+      return null
+    }
   })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')
-    if (!token) {
+    if (!token || token === 'undefined' || token === 'null') {
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('user')
       setLoading(false)
       return
     }
     // Validate the stored token is still good and refresh the user profile
     api.get('/auth/me')
       .then((res) => {
-        setUser(res.data)
-        localStorage.setItem('user', JSON.stringify(res.data))
+        if (res.data) {
+          setUser(res.data)
+          localStorage.setItem('user', JSON.stringify(res.data))
+        }
       })
       .catch(() => {
         localStorage.removeItem('access_token')
@@ -37,9 +49,11 @@ export function AuthProvider({ children }) {
     const res = await api.post('/auth/google', {
       id_token: credentialResponse.credential,
     })
-    localStorage.setItem('access_token', res.data.access_token)
-    localStorage.setItem('user', JSON.stringify(res.data.user))
-    setUser(res.data.user)
+    if (res.data?.access_token && res.data?.user) {
+      localStorage.setItem('access_token', res.data.access_token)
+      localStorage.setItem('user', JSON.stringify(res.data.user))
+      setUser(res.data.user)
+    }
   }
 
   const logout = () => {
