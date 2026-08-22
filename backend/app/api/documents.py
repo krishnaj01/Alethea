@@ -11,11 +11,15 @@ router = APIRouter()
 
 
 @router.get("/documents")
-def list_documents(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    docs = db.query(Document).filter(Document.owner_id == user.id).order_by(Document.created_at.desc()).all()
+def list_documents(chat_id: str | None = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = db.query(Document).filter(Document.owner_id == user.id)
+    if chat_id:
+        query = query.filter(Document.chat_id == chat_id)
+    docs = query.order_by(Document.created_at.desc()).all()
     return [
         {
             "id": d.id,
+            "chat_id": d.chat_id,
             "filename": d.filename,
             "status": d.status,
             "page_count": d.page_count,

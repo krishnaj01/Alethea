@@ -52,7 +52,7 @@ def chat(
     db.add(Message(chat_id=chat_row.id, role="user", content=request.question))
     db.commit()
 
-    result = ask_question(request.question, user_id=user.id)
+    result = ask_question(request.question, user_id=user.id, chat_id=chat_row.id)
 
     db.add(Message(
         chat_id=chat_row.id,
@@ -69,6 +69,32 @@ def chat(
 def list_chats(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     chats = db.query(Chat).filter(Chat.owner_id == user.id).order_by(Chat.created_at.desc()).all()
     return [{"id": c.id, "title": c.title, "created_at": c.created_at} for c in chats]
+
+
+class RenameChatRequest(BaseModel):
+    title: str
+
+
+@router.patch("/chats/{chat_id}")
+@router.put("/chats/{chat_id}")
+def rename_chat(
+    chat_id: str,
+    request: RenameChatRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    chat_row = db.query(Chat).filter(Chat.id == chat_id, Chat.owner_id == user.id).first()
+    if chat_row is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+
+    new_title = request.title.strip()
+    if not new_title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+
+    chat_row.title = new_title
+    db.commit()
+    db.refresh(chat_row)
+    return {"id": chat_row.id, "title": chat_row.title}
 
 
 @router.get("/chats/{chat_id}/messages")

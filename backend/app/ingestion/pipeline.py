@@ -20,7 +20,7 @@ def _batched(items: list[dict], batch_size: int) -> list[list[dict]]:
     return [items[i:i + batch_size] for i in range(0, len(items), batch_size)]
 
 
-def ingest_document(document_id: str, user_id: str, storage_key: str):
+def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: str):
     """Reads the PDF back out of storage, chunks it, embeds it, and stores
     vectors in Qdrant with page-level provenance so answers can cite exactly
     where they came from. Runs as a background task after upload."""
@@ -56,6 +56,7 @@ def ingest_document(document_id: str, user_id: str, storage_key: str):
                         "text": chunk.page_content,
                         "document_id": document_id,
                         "user_id": user_id,
+                        "chat_id": chat_id,
                         "filename": doc_row.filename if doc_row else Path(storage_key).name,
                         # PyPDFLoader's page is 0-indexed; store a human-friendly 1-indexed page too
                         "page": chunk.metadata.get("page", 0),

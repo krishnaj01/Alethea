@@ -30,6 +30,7 @@ class Document(Base):
 
     id = Column(String, primary_key=True, default=gen_uuid)
     owner_id = Column(String, ForeignKey("users.id"), nullable=False)
+    chat_id = Column(String, ForeignKey("chats.id"), nullable=False)
     filename = Column(String, nullable=False)
     storage_key = Column(String, nullable=False)  # path/key in the storage backend
     content_type = Column(String, default="application/pdf")
@@ -38,6 +39,7 @@ class Document(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     owner = relationship("User", back_populates="documents")
+    chat = relationship("Chat", back_populates="documents")
 
 
 class Chat(Base):
@@ -50,6 +52,7 @@ class Chat(Base):
 
     owner = relationship("User", back_populates="chats")
     messages = relationship("Message", back_populates="chat", cascade="all, delete-orphan", order_by="Message.created_at")
+    documents = relationship("Document", back_populates="chat", cascade="all, delete-orphan")
 
 
 class Message(Base):

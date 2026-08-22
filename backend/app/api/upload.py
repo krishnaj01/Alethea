@@ -1,14 +1,14 @@
 import io
 import uuid
 
-from fastapi import APIRouter, UploadFile, Depends, BackgroundTasks, HTTPException
+from fastapi import APIRouter, UploadFile, Depends, BackgroundTasks, HTTPException, Form
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.storage import storage
 from app.ingestion.pipeline import ingest_document
-from app.models import User, Document
+from app.models import User, Document, Chat
 
 router = APIRouter()
 
@@ -63,13 +63,25 @@ async def _read_and_validate_pdf(file: UploadFile) -> bytes:
 async def upload_document(
     file: UploadFile,
     background_tasks: BackgroundTasks,
+    chat_id: str | None = Form(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     validated_buffer = await _read_and_validate_pdf(file)
 
+    if chat_id:
+        chat_row = db.query(Chat).filter(Chat.id == chat_id, Chat.owner_id == user.id).first()
+        if not chat_row:
+            raise HTTPException(status_code=404, detail="Chat not found")
+    else:
+        chat_row = Chat(owner_id=user.id, title=file.filename[:60])
+        db.add(chat_row)
+        db.commit()
+        db.refresh(chat_row)
+
+    active_chat_id = chat_row.id
     document_id = str(uuid.uuid4())
-    storage_key = f"{user.id}/{document_id}/{file.filename}"
+    storage_key = f"{user.id}/{active_chat_id}/{document_id}/{file.filename}"
 
     # Save the validated bytes through the storage abstraction (local disk
     # in dev, S3-compatible object storage in production -- see
@@ -79,6 +91,7 @@ async def upload_document(
     doc = Document(
         id=document_id,
         owner_id=user.id,
+        chat_id=active_chat_id,
         filename=file.filename,
         storage_key=storage_key,
         status="processing",
@@ -87,10 +100,11 @@ async def upload_document(
     db.commit()
 
     # Chunking + embedding can take a few seconds; don't block the upload response
-    background_tasks.add_task(ingest_document, document_id, user.id, storage_key)
+    background_tasks.add_task(ingest_document, document_id, user.id, active_chat_id, storage_key)
 
     return {
         "message": "uploaded",
         "document_id": document_id,
+        "chat_id": active_chat_id,
         "status": "processing",
     }

@@ -22,16 +22,24 @@ export default function ChatPage() {
   }, [])
 
   const loadDocuments = useCallback(() => {
-    api.get('/documents').then((res) => setDocuments(res.data)).catch(() => {})
-  }, [])
+    if (!chatId) {
+      setDocuments([])
+      return
+    }
+    api.get('/documents', { params: { chat_id: chatId } })
+      .then((res) => setDocuments(res.data))
+      .catch(() => {})
+  }, [chatId])
 
   useEffect(() => {
     loadChats()
-    loadDocuments()
-  }, [loadChats, loadDocuments])
+  }, [loadChats])
 
-  // Poll while any document is still processing, so status badges update
-  // without the user needing to refresh.
+  useEffect(() => {
+    loadDocuments()
+  }, [loadDocuments])
+
+  // Poll while any document in current chat is still processing
   useEffect(() => {
     const hasProcessing = documents.some((d) => d.status === 'processing')
     if (!hasProcessing) return
@@ -49,10 +57,24 @@ export default function ChatPage() {
 
   const handleNewChat = () => {
     setMessages([])
+    setDocuments([])
+    setViewerDocId(null)
     navigate('/')
   }
 
-  const handleSelectChat = (id) => navigate(`/chat/${id}`)
+  const handleSelectChat = (id) => {
+    setViewerDocId(null)
+    navigate(`/chat/${id}`)
+  }
+
+  const handleUploaded = (uploadData) => {
+    loadChats()
+    if (uploadData?.chat_id && uploadData.chat_id !== chatId) {
+      navigate(`/chat/${uploadData.chat_id}`)
+    } else {
+      loadDocuments()
+    }
+  }
 
   const handleSend = async (question) => {
     const optimisticUserMessage = { id: `tmp-${Date.now()}`, role: 'user', content: question, citations: [] }
@@ -79,6 +101,20 @@ export default function ChatPage() {
     }
   }
 
+  const handleRenameChat = async (targetChatId, newTitle) => {
+    // Optimistically update local state so UI reflects change immediately
+    setChats((prev) =>
+      prev.map((c) => (c.id === targetChatId ? { ...c, title: newTitle } : c))
+    )
+    try {
+      await api.patch(`/chats/${targetChatId}`, { title: newTitle })
+      loadChats()
+    } catch (err) {
+      console.error('Failed to rename chat', err)
+      loadChats()
+    }
+  }
+
   const handleCitationClick = (documentId, page) => {
     if (!documentId) return
     setViewerDocId(documentId)
@@ -90,6 +126,7 @@ export default function ChatPage() {
     setViewerPage(1)
   }
 
+  const activeChat = chats.find((c) => c.id === chatId)
   const activeViewerDoc = documents.find((d) => d.id === viewerDocId)
 
   return (
@@ -99,17 +136,19 @@ export default function ChatPage() {
         activeChatId={chatId}
         onNewChat={handleNewChat}
         onSelectChat={handleSelectChat}
-        documents={documents}
-        selectedDocumentId={viewerDocId}
-        onSelectDocument={handleSelectDocument}
-        onUploaded={loadDocuments}
+        onRenameChat={handleRenameChat}
       />
 
       <ChatWindow
+        chatId={chatId}
+        chatTitle={activeChat?.title}
         messages={messages}
+        documents={documents}
         onSend={handleSend}
         sending={sending}
         onCitationClick={handleCitationClick}
+        onUploaded={handleUploaded}
+        onSelectDocument={handleSelectDocument}
       />
 
       {viewerDocId && (

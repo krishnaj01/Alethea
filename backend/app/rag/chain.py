@@ -9,13 +9,13 @@ llm = ChatOpenAI(
 )
 
 
-def ask_question(question: str, user_id: str) -> dict:
+def ask_question(question: str, user_id: str, chat_id: str) -> dict:
     """Retrieves relevant chunks, asks the LLM to answer using only those
     chunks (each tagged with a [n] source marker), and returns both the
     answer text and a structured citations list the frontend can render as
     clickable chips that jump the PDF viewer to the right page."""
 
-    retrieved = retrieve(question, user_id=user_id)
+    retrieved = retrieve(question, user_id=user_id, chat_id=chat_id)
 
     if not retrieved:
         return {
