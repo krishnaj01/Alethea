@@ -14,6 +14,20 @@ def _existing_vector_size(collection) -> int | None:
         return None
 
 
+def _ensure_payload_indexes():
+    for field_name in ["user_id", "chat_id"]:
+        try:
+            qdrant_client.create_payload_index(
+                collection_name=settings.QDRANT_COLLECTION_NAME,
+                field_name=field_name,
+                field_schema=PayloadSchemaType.KEYWORD,
+            )
+            print(f"✅ Qdrant payload index ensured for '{field_name}'.")
+        except Exception as exc:
+            # Index might already exist
+            pass
+
+
 def qdrant_create_collection():
     needs_create = False
     try:
@@ -22,6 +36,7 @@ def qdrant_create_collection():
 
         if existing_size == EMBEDDING_DIMENSIONS:
             print(f"✅ Collection '{settings.QDRANT_COLLECTION_NAME}' already exists.")
+            _ensure_payload_indexes()
             return
 
         if existing_size is not None and existing_size != EMBEDDING_DIMENSIONS:
@@ -47,15 +62,7 @@ def qdrant_create_collection():
                 distance=Distance.COSINE,
             ),
         )
-
-        # Index user_id so per-user filtering (see app/rag/retriever.py) is fast
-        # instead of scanning every vector in the collection.
-        qdrant_client.create_payload_index(
-            collection_name=settings.QDRANT_COLLECTION_NAME,
-            field_name="user_id",
-            field_schema=PayloadSchemaType.KEYWORD,
-        )
-
         print(f"✅ Collection '{settings.QDRANT_COLLECTION_NAME}' created successfully.")
 
+    _ensure_payload_indexes()
     print("✅ Qdrant collection initialization finished.")
