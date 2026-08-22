@@ -59,7 +59,7 @@ export default function ChatPage() {
     setMessages([])
     setDocuments([])
     setViewerDocId(null)
-    navigate('/')
+    navigate('/chat')
   }
 
   const handleSelectChat = (id) => {

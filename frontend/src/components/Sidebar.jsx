@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { FiPlus, FiLogOut, FiEdit2, FiCheck, FiX, FiMessageSquare } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import AletheaLogo from './AletheaLogo.jsx'
+import { assets } from '../assets/assets.js'
 
 export default function Sidebar({
   chats,
@@ -33,26 +35,35 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-surface">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <span className="text-sm font-semibold text-ink">Enterprise RAG</span>
+    <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-border bg-surface">
+      {/* Brand header */}
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <AletheaLogo size={26} />
+          <span className="text-sm font-bold tracking-tight text-ink">{assets.brand.name}</span>
+        </div>
         <ThemeToggle />
       </div>
 
+      {/* New chat button */}
       <div className="p-3">
         <button
           onClick={onNewChat}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-sm font-semibold text-white transition-all hover:bg-accent-hover hover:shadow-glow active:scale-[0.98]"
         >
-          <FiPlus size={16} /> New chat
+          <FiPlus size={16} />
+          {assets.chat.newChatText}
         </button>
       </div>
 
+      {/* Chat list */}
       <div className="flex-1 overflow-y-auto px-3">
-        <p className="mb-1.5 px-1 text-xs font-medium uppercase tracking-wide text-ink-muted">Chats</p>
+        <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          Conversations
+        </p>
         <div className="flex flex-col gap-0.5">
           {chats.length === 0 && (
-            <p className="px-1 py-2 text-xs text-ink-muted">No chats yet</p>
+            <p className="px-2 py-3 text-xs text-ink-muted">{assets.chat.noChatsText}</p>
           )}
           {chats.map((c) => {
             const isEditing = editingChatId === c.id
@@ -63,7 +74,7 @@ export default function Sidebar({
                 <div
                   key={c.id}
                   onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-1 rounded-lg bg-surface-raised px-2 py-1.5"
+                  className="flex items-center gap-1 rounded-xl bg-surface-raised px-3 py-2"
                 >
                   <input
                     type="text"
@@ -104,14 +115,14 @@ export default function Sidebar({
               <div
                 key={c.id}
                 onClick={() => onSelectChat(c.id)}
-                className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm cursor-pointer transition-colors ${
+                className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm cursor-pointer transition-all ${
                   isActive
-                    ? 'bg-surface-raised text-ink font-medium'
+                    ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-ink-muted hover:bg-surface-raised hover:text-ink'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <FiMessageSquare size={14} className="shrink-0 text-ink-muted" />
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <FiMessageSquare size={14} className={`shrink-0 ${isActive ? 'text-accent' : 'text-ink-muted'}`} />
                   <span className="truncate">{c.title || 'New chat'}</span>
                 </div>
                 <button
@@ -127,11 +138,14 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 border-t border-border p-3">
+      {/* User section */}
+      <div className="flex items-center gap-3 border-t border-border p-4">
         {user?.picture ? (
-          <img src={user.picture} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />
+          <img src={user.picture} alt="" className="h-8 w-8 rounded-full ring-2 ring-border" referrerPolicy="no-referrer" />
         ) : (
-          <div className="h-8 w-8 rounded-full bg-surface-raised" />
+          <div className="h-8 w-8 rounded-full bg-accent-soft flex items-center justify-center text-accent text-xs font-bold">
+            {(user?.name || user?.email || '?')[0].toUpperCase()}
+          </div>
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-ink">{user?.name || user?.email}</p>
