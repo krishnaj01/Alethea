@@ -77,15 +77,11 @@ APP_NAME=EnterpriseRAG Backend
 QDRANT_URL=http://localhost:6333
 QDRANT_COLLECTION_NAME=enterprise_docs
 
-# Required by current ingestion/retrieval flow
-HF_TOKEN=your_huggingface_token
-
 # Keep this if any OpenAI-based path is used in your code
 OPENAI_API_KEY=your_openai_api_key
 ```
 
 Notes:
-- `HF_TOKEN` is required for Hugging Face embedding calls.
 - `OPENAI_API_KEY` is still part of settings and may be used by OpenAI embedding code paths.
 
 ## 3) Install Dependencies with `uv`

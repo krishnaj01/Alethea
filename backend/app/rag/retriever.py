@@ -1,24 +1,26 @@
-# from app.ingestion.embedder import embeddings
+from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 from app.core.config import settings
 from app.core.qdrant import qdrant_client
-from app.core.huggingface import huggingface_client
+from app.ingestion.embedder import embed_query
 
 
+def retrieve(query: str, user_id: str, top_k: int = 5) -> list[dict]:
+    """Returns the top-k chunks for this query, scoped to documents owned by
+    `user_id` so one user never sees another user's content. Each result
+    keeps its source metadata (filename, page) for citations."""
 
-def retrieve(query: str, top_k: int = 5):
-    
-    # vector = embeddings.embed_query(query)
-    
-    vector = huggingface_client.feature_extraction(
-        query,
-        model="ibm-granite/granite-embedding-97m-multilingual-r2"
+    vector = embed_query(query)
+
+    user_filter = Filter(
+        must=[FieldCondition(key="user_id", match=MatchValue(value=user_id))]
     )
 
     if hasattr(qdrant_client, "query_points"):
         response = qdrant_client.query_points(
             collection_name=settings.QDRANT_COLLECTION_NAME,
             query=vector,
+            query_filter=user_filter,
             limit=top_k,
         )
         hits = response.points
@@ -27,21 +29,19 @@ def retrieve(query: str, top_k: int = 5):
         hits = qdrant_client.search(
             collection_name=settings.QDRANT_COLLECTION_NAME,
             query_vector=vector,
+            query_filter=user_filter,
             limit=top_k,
         )
-        
-        
-    # result = client.search(
-    #     collection_name=settings.COLLECTION_NAME,
-    #     query_vector=vector,
-    #     limit=5
-    # )
 
-    # return [
-    #     hit.payload["text"]
-    #     for hit in result
-    # ]
+    print(f"✅ Retrieved {len(hits)} results for query: {query!r}")
 
-    print(f"✅ Retrieved {len(hits)} results for query: {query}")
-
-    return [hit.payload["text"] for hit in hits]
+    return [
+        {
+            "text": hit.payload["text"],
+            "document_id": hit.payload.get("document_id"),
+            "filename": hit.payload.get("filename"),
+            "page": hit.payload.get("page_display", hit.payload.get("page", 0)),
+            "score": hit.score,
+        }
+        for hit in hits
+    ]
