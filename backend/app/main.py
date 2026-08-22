@@ -32,7 +32,7 @@ app.add_middleware(
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome EnterpriseRAG Backend! For API documentation, visit /docs or /redoc."}
+    return {"message": "Welcome to Alethea Backend! For API documentation, visit /docs or /redoc."}
 
 
 app.include_router(auth_router, prefix="/api", tags=["auth"])
