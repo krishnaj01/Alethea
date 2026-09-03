@@ -14,11 +14,14 @@ export default function ChatPage() {
   const [messages, setMessages] = useState([])
   const [sending, setSending] = useState(false)
 
+  const [isUploading, setIsUploading] = useState(false)
+  const [uploadingFilename, setUploadingFilename] = useState(null)
+
   const [viewerDocId, setViewerDocId] = useState(null)
   const [viewerPage, setViewerPage] = useState(null)
 
   const loadChats = useCallback(() => {
-    api.get('/chats').then((res) => setChats(res.data)).catch(() => {})
+    api.get('/chats').then((res) => setChats(res.data)).catch(() => { })
   }, [])
 
   const loadDocuments = useCallback(() => {
@@ -28,7 +31,7 @@ export default function ChatPage() {
     }
     api.get('/documents', { params: { chat_id: chatId } })
       .then((res) => setDocuments(res.data))
-      .catch(() => {})
+      .catch(() => { })
   }, [chatId])
 
   useEffect(() => {
@@ -67,7 +70,19 @@ export default function ChatPage() {
     navigate(`/chat/${id}`)
   }
 
+  const handleUploadStart = (filename) => {
+    setIsUploading(true)
+    setUploadingFilename(filename)
+  }
+
+  const handleUploadError = () => {
+    setIsUploading(false)
+    setUploadingFilename(null)
+  }
+
   const handleUploaded = (uploadData) => {
+    setIsUploading(false)
+    setUploadingFilename(null)
     loadChats()
     if (uploadData?.chat_id && uploadData.chat_id !== chatId) {
       navigate(`/chat/${uploadData.chat_id}`)
@@ -146,8 +161,12 @@ export default function ChatPage() {
         documents={documents}
         onSend={handleSend}
         sending={sending}
-        onCitationClick={handleCitationClick}
+        isUploading={isUploading}
+        uploadingFilename={uploadingFilename}
+        onUploadStart={handleUploadStart}
+        onUploadError={handleUploadError}
         onUploaded={handleUploaded}
+        onCitationClick={handleCitationClick}
         onSelectDocument={handleSelectDocument}
       />
 

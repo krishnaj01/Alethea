@@ -1,24 +1,36 @@
 import { useRef, useState } from 'react'
-import { FiUploadCloud } from 'react-icons/fi'
+import { FiUploadCloud, FiLoader } from 'react-icons/fi'
 import { api } from '../api/client'
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024 // 100MB, matches backend limit
 
-export default function UploadButton({ chatId, onUploaded, className = '', compact = false }) {
+export default function UploadButton({
+  chatId,
+  onUploadStart,
+  onUploaded,
+  onUploadError,
+  disabled = false,
+  className = '',
+  compact = false,
+}) {
   const inputRef = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
   const handleFile = async (file) => {
-    if (!file) return
+    if (!file || disabled || uploading) return
     setError('')
 
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError('Only PDF files are supported.')
+      const msg = 'Only PDF files are supported.'
+      setError(msg)
+      onUploadError?.(msg)
       return
     }
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      setError('File is larger than the 100MB limit.')
+      const msg = 'File is larger than the 100MB limit.'
+      setError(msg)
+      onUploadError?.(msg)
       return
     }
 
@@ -29,13 +41,16 @@ export default function UploadButton({ chatId, onUploaded, className = '', compa
     }
 
     setUploading(true)
+    onUploadStart?.(file.name)
     try {
       const res = await api.post('/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
       onUploaded?.(res.data)
     } catch (err) {
-      setError(err.response?.data?.detail || 'Upload failed. Please try again.')
+      const msg = err.response?.data?.detail || 'Upload failed. Please try again.'
+      setError(msg)
+      onUploadError?.(msg, err)
     } finally {
       setUploading(false)
       if (inputRef.current) inputRef.current.value = ''
@@ -47,7 +62,7 @@ export default function UploadButton({ chatId, onUploaded, className = '', compa
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        disabled={uploading}
+        disabled={uploading || disabled}
         className={
           className ||
           (compact
@@ -55,7 +70,11 @@ export default function UploadButton({ chatId, onUploaded, className = '', compa
             : "flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-surface-raised px-3 py-2.5 text-sm text-ink-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-60")
         }
       >
-        <FiUploadCloud size={compact ? 14 : 16} />
+        {uploading ? (
+          <FiLoader size={compact ? 14 : 16} className="animate-spin text-accent" />
+        ) : (
+          <FiUploadCloud size={compact ? 14 : 16} />
+        )}
         {uploading ? 'Uploading…' : compact ? 'Add PDF' : 'Upload PDF'}
       </button>
       <input
@@ -69,3 +88,4 @@ export default function UploadButton({ chatId, onUploaded, className = '', compa
     </div>
   )
 }
+
