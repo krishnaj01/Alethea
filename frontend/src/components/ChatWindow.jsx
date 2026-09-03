@@ -203,10 +203,10 @@ export default function ChatWindow({
                   <FiLoader size={18} className="animate-spin" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-ink">
+                  <h4 className="text-xs font-bold text-ink transition-colors duration-200">
                     {isUploading
                       ? `Uploading ${uploadingFilename || 'PDF document'}...`
-                      : `Processing ${processingDoc?.filename || 'PDF document'}...`}
+                      : `Processing ${processingDoc?.filename || uploadingFilename || 'PDF document'}...`}
                   </h4>
                   <p className="text-[11px] text-ink-muted">
                     Parsing pages & storing vectors. Chat will unlock automatically when finished.
@@ -221,17 +221,17 @@ export default function ChatWindow({
             {/* Stage Progress Pills */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 border transition-all ${currentStage === 1
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 border transition-all duration-300 ${currentStage === 1
                   ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium'
                   : currentStage > 1
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium'
                     : 'border-border bg-surface/50 text-ink-muted'
                   }`}
               >
                 {currentStage === 1 ? (
                   <FiLoader size={13} className="animate-spin text-amber-500 shrink-0" />
                 ) : currentStage > 1 ? (
-                  <FiCheckCircle size={13} className="text-emerald-500 shrink-0" />
+                  <FiCheckCircle size={13} className="text-emerald-500 shrink-0 animate-fade-in" />
                 ) : (
                   <div className="h-2 w-2 rounded-full bg-border shrink-0" />
                 )}
@@ -239,7 +239,7 @@ export default function ChatWindow({
               </div>
 
               <div
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 border transition-all ${currentStage === 2
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 border transition-all duration-300 ${currentStage === 2
                   ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium'
                   : 'border-border bg-surface/50 text-ink-muted'
                   }`}

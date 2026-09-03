@@ -50,6 +50,14 @@ export default function ChatPage() {
     return () => clearInterval(interval)
   }, [documents, loadDocuments])
 
+  // Clear uploadingFilename once processing completes
+  useEffect(() => {
+    const hasProcessing = documents.some((d) => d.status === 'processing')
+    if (!hasProcessing && !isUploading) {
+      setUploadingFilename(null)
+    }
+  }, [documents, isUploading])
+
   useEffect(() => {
     if (chatId) {
       api.get(`/chats/${chatId}/messages`).then((res) => setMessages(res.data))
@@ -62,6 +70,8 @@ export default function ChatPage() {
     setMessages([])
     setDocuments([])
     setViewerDocId(null)
+    setIsUploading(false)
+    setUploadingFilename(null)
     navigate('/chat')
   }
 
@@ -81,11 +91,29 @@ export default function ChatPage() {
   }
 
   const handleUploaded = (uploadData) => {
+    const docId = uploadData?.document_id
+    const targetChatId = uploadData?.chat_id
+    const filename = uploadingFilename || 'PDF document'
+
+    // Optimistically insert document in 'processing' state synchronously BEFORE flipping isUploading
+    // This prevents any transient unmount/flicker between upload end and ingestion detection
+    if (docId) {
+      setDocuments((prev) => [
+        ...prev.filter((d) => d.id !== docId),
+        {
+          id: docId,
+          chat_id: targetChatId || chatId,
+          filename: filename,
+          status: uploadData?.status || 'processing',
+        },
+      ])
+    }
+
     setIsUploading(false)
-    setUploadingFilename(null)
     loadChats()
-    if (uploadData?.chat_id && uploadData.chat_id !== chatId) {
-      navigate(`/chat/${uploadData.chat_id}`)
+
+    if (targetChatId && targetChatId !== chatId) {
+      navigate(`/chat/${targetChatId}`)
     } else {
       loadDocuments()
     }
