@@ -49,8 +49,12 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
             # Step 1: Load the PDF -- one Document per page, with `page` in metadata
             pages = load_pdf(tmp_path)
 
-            # Step 2: Chunk while preserving page metadata
-            chunks = chunk_documents(pages)
+            # Step 2: Chunk while preserving page metadata. OpenAI rejects empty
+            # inputs, and a PDF with no text layer (e.g. a scan) has nothing to
+            # embed -- fail with a clear reason instead of an API error.
+            chunks = [c for c in chunk_documents(pages) if c.page_content.strip()]
+            if not chunks:
+                raise ValueError("No extractable text in this PDF (is it a scanned image?)")
 
             # Step 3: Embed each chunk
             chunk_embeddings = embed_texts([c.page_content for c in chunks])
