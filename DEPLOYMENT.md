@@ -140,8 +140,8 @@ front, add `client_max_body_size 100M;`).
 # Backend
 cd backend
 cp .env.example .env   # fill in the values above
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+uv sync                # installs exactly what uv.lock pins (same as the Render build)
+uv run uvicorn app.main:app --reload
 
 # Frontend (separate terminal)
 cd frontend
