@@ -1,14 +1,14 @@
 # Enterprise RAG — Full Stack
 
 A chat interface for asking questions over your own PDFs, with answers that
-cite the exact source page — backed by Qdrant Cloud, Backblaze B2, and
+cite the exact source page — backed by Pinecone, Backblaze B2, and
 Google sign-in.
 
 ```
 project/
 ├── backend/     FastAPI (RAG pipeline, auth, storage, DB)
 ├── frontend/    React + Vite + Tailwind (chat UI, PDF viewer, dark mode)
-└── DEPLOYMENT.md   Step-by-step: Google OAuth, B2, Qdrant Cloud, hosting
+└── DEPLOYMENT.md   Step-by-step: Google OAuth, B2, Pinecone, hosting
 ```
 
 ## What changed from the original backend
@@ -20,15 +20,18 @@ project/
   through `GET /documents/{id}/file` on the backend, so there's no bucket
   CORS config or presigned-URL handling to get right on the client.
 - **Citations**: `PyPDFLoader` already tags each page with a `page` number;
-  that's now carried through chunking → embeddings → Qdrant payload, so every
+  that's now carried through chunking → embeddings → Pinecone metadata, so every
   retrieved chunk knows its source file and page. The LLM is prompted to cite
   `[n]` markers, and the API returns a structured `citations` array the
   frontend renders as clickable chips.
 - **Bug fix**: the original code embedded documents with OpenAI
   (`text-embedding-3-small`, 1536-dim) but embedded queries with a
-  HuggingFace model (384-dim) against a 384-dim Qdrant collection — a
+  HuggingFace model (384-dim) against a 384-dim collection — a
   dimension mismatch that would fail at query time. Both sides now use the
-  same HF model (`app/ingestion/embedder.py`).
+  same OpenAI model, `text-embedding-3-small` (`app/ingestion/embedder.py`).
+- **Vector store**: Pinecone serverless (`app/core/vectorstore.py`), one
+  namespace per user and deterministic chunk ids `{document_id}#{chunk_index}`,
+  so re-ingestion is idempotent and deleting a document removes its vectors.
 - **Auth**: Google OAuth → backend verifies the ID token → issues its own
   session JWT. Documents, chats, and vector search are all scoped per user.
 - **Upload validation**: 100MB size cap and a PDF magic-byte check (not just
@@ -48,4 +51,4 @@ React + Vite + Tailwind, with:
 - Light/dark mode (CSS variables, persisted, no flash-of-wrong-theme on load)
 
 See `DEPLOYMENT.md` for the full setup — Google Cloud Console, B2 bucket +
-application key, Qdrant Cloud, and where to host both halves.
+application key, Pinecone index, and where to host both halves.

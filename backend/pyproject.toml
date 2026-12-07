@@ -14,6 +14,7 @@ dependencies = [
     "langchain-openai==1.2.2",
     "langchain-text-splitters==1.1.2",
     "openai==2.38.0",
+    "pinecone==10.3.0",
     "psycopg2-binary==2.9.10",
     "pydantic==2.13.4",
     "pydantic-settings==2.14.1",
@@ -21,7 +22,6 @@ dependencies = [
     "python-dotenv==1.2.2",
     "python-jose[cryptography]==3.3.0",
     "python-multipart==0.0.29",
-    "qdrant-client==1.18.0",
     "sqlalchemy==2.0.49",
     "uvicorn==0.47.0",
 ]

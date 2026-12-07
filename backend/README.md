@@ -1,92 +1,42 @@
-# Basic Enterprise RAG Backend
+# Alethea Backend
 
-FastAPI backend for a basic Retrieval-Augmented Generation (RAG) workflow.
+FastAPI backend for a Retrieval-Augmented Generation (RAG) workflow over your own PDFs.
 
-Current flow:
-- Upload PDF documents
-- Chunk document text
-- Generate embeddings
-- Store vectors in Qdrant
-- Retrieve top-k context for chat queries
+Flow:
+- Upload PDF documents (stored in Backblaze B2 / S3, or local disk in dev)
+- Chunk document text, keeping page numbers for citations
+- Embed chunks with OpenAI `text-embedding-3-small` (1536-dim)
+- Store vectors in Pinecone: one namespace per user, ids `{document_id}#{chunk_index}`
+- Retrieve top-k chunks for a chat question and answer with inline `[n]` citations
 
 ## Tech Stack
 
-- FastAPI
-- Qdrant (vector database)
-- Hugging Face Inference API (embeddings)
+- FastAPI + SQLAlchemy (Postgres in production, SQLite by default)
+- Pinecone (serverless vector database)
+- OpenAI (embeddings + `gpt-4o-mini` for answers)
+- Google sign-in, with our own session JWT
 - `uv` (Python package and environment manager)
 
 ## Prerequisites
 
 - Python 3.12+
-- Docker and Docker Compose
-- `uv` installed
+- `uv` installed: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- A Pinecone index: serverless, **dimension 1536**, **metric cosine** (see `../DEPLOYMENT.md`)
 
-Install `uv` (Linux/macOS):
+## 1) Configure Environment Variables
 
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Verify:
-
-```bash
-uv --version
-```
-
-## 1) Start Qdrant Locally (Docker Compose)
-
-This project already includes a `docker-compose.yml` for Qdrant.
-
-Start Qdrant:
-
-```bash
-docker compose up -d
-```
-
-Check status:
-
-```bash
-docker compose ps
-```
-
-View logs:
-
-```bash
-docker compose logs -f qdrant
-```
-
-Stop Qdrant:
-
-```bash
-docker compose down
-```
-
-Qdrant default API URL:
-
-```text
-http://localhost:6333
-```
-
-## 2) Configure Environment Variables
-
-Create a `.env` file in the backend root:
+Copy `.env.example` to `.env` and fill it in. The essentials:
 
 ```env
-APP_NAME=EnterpriseRAG Backend
-QDRANT_URL=http://localhost:6333
-QDRANT_COLLECTION_NAME=enterprise_docs
-
-# Keep this if any OpenAI-based path is used in your code
 OPENAI_API_KEY=your_openai_api_key
+PINECONE_API_KEY=your_pinecone_api_key
+PINECONE_INDEX_NAME=alethea-docs
+GOOGLE_CLIENT_ID=your_google_oauth_client_id.apps.googleusercontent.com
+JWT_SECRET_KEY=generate_a_long_random_string_here
+STORAGE_BACKEND=local   # or s3 with the B2_* settings
 ```
 
-Notes:
-- `OPENAI_API_KEY` is still part of settings and may be used by OpenAI embedding code paths.
-
-## 3) Install Dependencies with `uv`
-
-From the backend root:
+## 2) Install Dependencies
 
 ```bash
 uv sync
@@ -94,34 +44,22 @@ uv sync
 
 This creates/updates `.venv` and installs dependencies from `pyproject.toml`.
 
-## 4) Run the API
-
-Start the FastAPI app with reload:
+## 3) Run the API
 
 ```bash
 uv run uvicorn app.main:app --reload
 ```
+
+On startup the backend checks the Pinecone index exists with the right
+dimension and metric, and creates any missing database tables.
 
 App URLs:
 - API base: `http://127.0.0.1:8000`
 - Swagger docs: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
 
-## 5) Basic Usage
+## 4) Basic Usage
 
 1. Upload a PDF using `POST /api/upload`.
 2. Ask a question using `POST /api/chat`.
-3. The backend retrieves top-k relevant chunks from Qdrant and generates the response.
-
-## Development Commands
-
-```bash
-# Sync dependencies
-uv sync
-
-# Run app
-uv run uvicorn app.main:app --reload
-
-# Stop local services
-docker compose down
-```
+3. The backend retrieves the top-k relevant chunks from Pinecone and generates a cited answer.

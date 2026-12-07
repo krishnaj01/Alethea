@@ -1,7 +1,7 @@
 # Deployment Guide
 
 This covers everything needed to take this from your laptop to a hosted app:
-Google OAuth setup, Backblaze B2 for file storage, Qdrant Cloud, a database,
+Google OAuth setup, Backblaze B2 for file storage, Pinecone, a database,
 and where to actually host the backend/frontend.
 
 ---
@@ -71,20 +71,26 @@ never get uploaded in the first place.
 
 ---
 
-## 3. Qdrant Cloud (you're already using this)
+## 3. Pinecone (vector database)
 
-1. [cloud.qdrant.io](https://cloud.qdrant.io) → create a free cluster.
-2. From the cluster dashboard, copy the **Cluster URL** and generate an
-   **API Key**.
-3. `backend/.env`:
+1. [app.pinecone.io](https://app.pinecone.io) → create a project, then
+   **Create index**:
+   - Name: e.g. `alethea-docs`
+   - Configuration: **custom / bring your own vectors** (not an integrated
+     embedding model -- embeddings come from OpenAI)
+   - Dimension **1536**, metric **cosine** (must match
+     `text-embedding-3-small` in `app/ingestion/embedder.py`)
+   - Capacity mode **Serverless**, AWS `us-east-1` (the free Starter plan region)
+2. **API Keys** → create a key.
+3. `backend/.env` (and the same on your backend host):
    ```
-   QDRANT_URL=https://xxxxxxxx.xxxxx.gcp.cloud.qdrant.io:6333
-   QDRANT_API_KEY=...
-   QDRANT_COLLECTION_NAME=enterprise_docs
+   PINECONE_API_KEY=...
+   PINECONE_INDEX_NAME=alethea-docs
    ```
-   The collection is created automatically on backend startup
-   (`app/core/init_qdrant.py`), including a payload index on `user_id` so
-   per-user retrieval filtering stays fast as the collection grows.
+   The index is not created automatically: on startup the backend only
+   checks that it exists with the right dimension and metric, and refuses to
+   start otherwise. Each user's chunks live in their own namespace
+   (namespace = user id), so one user's search can never touch another's.
 
 ---
 

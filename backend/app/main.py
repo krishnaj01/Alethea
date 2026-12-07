@@ -8,12 +8,12 @@ from app.api.documents import router as documents_router
 from app.api.upload import router as upload_router
 from app.core.config import settings
 from app.core.database import init_db
-from app.core.init_qdrant import qdrant_create_collection
+from app.core.vectorstore import vector_store
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    qdrant_create_collection()
+    vector_store.ensure_ready()
     init_db()
     yield
 

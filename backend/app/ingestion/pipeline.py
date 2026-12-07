@@ -1,29 +1,20 @@
 import tempfile
-import uuid
 from pathlib import Path
 
 from app.ingestion.loader import load_pdf
 from app.ingestion.chunker import chunk_documents
 from app.ingestion.embedder import embed_texts
 
-from app.core.config import settings
-from app.core.qdrant import qdrant_client
 from app.core.storage import storage
 from app.core.database import SessionLocal
+from app.core.vectorstore import ChunkRecord, chunk_id, vector_store
 from app.models import Document
-
-
-QDRANT_UPSERT_BATCH_SIZE = 64
-
-
-def _batched(items: list[dict], batch_size: int) -> list[list[dict]]:
-    return [items[i:i + batch_size] for i in range(0, len(items), batch_size)]
 
 
 def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: str):
     """Reads the PDF back out of storage, chunks it, embeds it, and stores
-    vectors in Qdrant with page-level provenance so answers can cite exactly
-    where they came from. Runs as a background task after upload."""
+    vectors in Pinecone (see app/core/vectorstore.py) with page-level provenance so answers can cite exactly where they came
+    from. Runs as a background task after upload."""
 
     db = SessionLocal()
     doc_row = db.query(Document).filter(Document.id == document_id).first()
@@ -46,13 +37,14 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
             # Step 3: Embed each chunk
             chunk_embeddings = embed_texts([c.page_content for c in chunks])
 
-            # Step 4: Upsert into Qdrant with full provenance in the payload
-            points = []
-            for i, (chunk, embedding) in enumerate(zip(chunks, chunk_embeddings)):
-                points.append({
-                    "id": str(uuid.uuid4()),
-                    "vector": embedding,
-                    "payload": {
+            # Step 4: Upsert into the vector store with full provenance in the metadata.
+            # Deterministic ids ("{document_id}#{i}") make re-ingestion idempotent
+            # and let delete_document find every chunk by prefix.
+            points = [
+                ChunkRecord(
+                    id=chunk_id(document_id, i),
+                    vector=embedding,
+                    metadata={
                         "text": chunk.page_content,
                         "document_id": document_id,
                         "user_id": user_id,
@@ -63,18 +55,10 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
                         "page_display": chunk.metadata.get("page", 0) + 1,
                         "chunk_index": i,
                     },
-                })
-
-            for batch_number, point_batch in enumerate(_batched(points, QDRANT_UPSERT_BATCH_SIZE), start=1):
-                qdrant_client.upsert(
-                    collection_name=settings.QDRANT_COLLECTION_NAME,
-                    points=point_batch,
-                    wait=True,
                 )
-                print(
-                    f"✅ Upserted batch {batch_number} "
-                    f"({len(point_batch)} points) for document {document_id}."
-                )
+                for i, (chunk, embedding) in enumerate(zip(chunks, chunk_embeddings))
+            ]
+            vector_store.upsert_chunks(user_id, points)
 
             if doc_row:
                 doc_row.status = "ready"

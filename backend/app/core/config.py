@@ -14,13 +14,9 @@ class Settings(BaseSettings):
     # --- LLM / embeddings ---
     OPENAI_API_KEY: str
 
-    # --- Vector DB ---
-    # Qdrant Cloud cluster URL, e.g. https://xxxxx.cloud.qdrant.io:6333
-    QDRANT_URL: str
-    QDRANT_COLLECTION_NAME: str
-    # Required for Qdrant Cloud (find it on your cluster's dashboard page).
-    # Leave blank only for a local, unauthenticated docker instance.
-    QDRANT_API_KEY: str = ""
+    # --- Vector DB (Pinecone serverless index, dimension 1536, metric cosine) ---
+    PINECONE_API_KEY: str
+    PINECONE_INDEX_NAME: str
 
     # --- Relational DB (users, documents, chat history) ---
     # Defaults to a local SQLite file for easy dev setup. In production,

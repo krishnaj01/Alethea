@@ -8,7 +8,7 @@ sqlalchemy==2.0.49
 psycopg2-binary==2.9.10
 
 # Vector DB & Embeddings
-qdrant-client==1.18.0
+pinecone==10.3.0
 openai==2.38.0
 
 # Document Ingestion & RAG (LangChain)

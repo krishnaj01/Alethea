@@ -1,7 +1,7 @@
 """OpenAI embedding helpers shared by ingestion and retrieval.
 
 Both document ingestion and query retrieval must use the same embedding model
-and vector size, otherwise Qdrant will reject the vectors or return garbage
+and vector size, otherwise Pinecone will reject the vectors or return garbage
 matches. We use `text-embedding-3-small` with explicit 1536-dimensional
 outputs so the collection schema stays stable.
 """

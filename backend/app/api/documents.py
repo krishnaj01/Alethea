@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.storage import storage
+from app.core.vectorstore import vector_store
 from app.models import User, Document
 
 router = APIRouter()
@@ -35,6 +36,9 @@ def delete_document(document_id: str, user: User = Depends(get_current_user), db
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    # Remove its chunks from the vector store too, otherwise a deleted
+    # document keeps showing up (and being cited) in answers.
+    vector_store.delete_document(user.id, doc.id)
     storage.delete(doc.storage_key)
     db.delete(doc)
     db.commit()
