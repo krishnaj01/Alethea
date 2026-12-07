@@ -2,13 +2,18 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.auth import router as auth_router
-from app.api.chat import router as chat_router
-from app.api.documents import router as documents_router
-from app.api.upload import router as upload_router
 from app.core.config import settings
-from app.core.database import init_db
-from app.core.vectorstore import vector_store
+from app.core.logging_config import setup_logging
+
+# Before importing the rest of the app, so their loggers use this config
+setup_logging(settings.LOG_LEVEL)
+
+from app.api.auth import router as auth_router  # noqa: E402
+from app.api.chat import router as chat_router  # noqa: E402
+from app.api.documents import router as documents_router  # noqa: E402
+from app.api.upload import router as upload_router  # noqa: E402
+from app.core.database import init_db  # noqa: E402
+from app.core.vectorstore import vector_store  # noqa: E402
 
 
 @asynccontextmanager

@@ -1,9 +1,12 @@
+import logging
 import re
 
 from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
 from app.rag.retriever import retrieve
+
+logger = logging.getLogger(__name__)
 
 # Matches citation groups the model writes: [1], [1, 3], [2,4,5]. Adjacent
 # groups like [2][4] match separately.
@@ -21,9 +24,10 @@ def cited_markers(answer: str, max_marker: int) -> set[int]:
                 markers.add(n)
     return markers
 
+
 llm = ChatOpenAI(
     api_key=settings.OPENAI_API_KEY,
-    model="gpt-4o-mini",
+    model=settings.OPENAI_CHAT_MODEL,
 )
 
 
@@ -62,8 +66,6 @@ Answer (with inline [n] citation markers):"""
 
     response = llm.invoke(prompt)
 
-    print(f"✅ Generated response for the question: {question!r}")
-
     # Only return sources the answer actually cites. Markers keep their
     # original numbers so the chips match the [n] in the answer text.
     used = cited_markers(response.content, max_marker=len(retrieved))
@@ -79,4 +81,8 @@ Answer (with inline [n] citation markers):"""
         if i + 1 in used
     ]
 
+    logger.info(
+        "Answered question (%d chars) in chat %s: cited %d of %d sources",
+        len(question), chat_id, len(citations), len(retrieved),
+    )
     return {"answer": response.content, "citations": citations}

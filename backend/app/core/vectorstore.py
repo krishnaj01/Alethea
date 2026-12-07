@@ -13,12 +13,15 @@ the OpenAI embeddings in app/ingestion/embedder.py.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 from pinecone import Pinecone
 
 from app.core.config import settings
 from app.ingestion.embedder import EMBEDDING_DIMENSIONS
+
+logger = logging.getLogger(__name__)
 
 UPSERT_BATCH_SIZE = 100  # ~1536 floats each: keeps requests well under Pinecone's 2MB limit
 
@@ -63,7 +66,7 @@ class PineconeVectorStore:
             )
         if stats.metric and stats.metric != "cosine":
             raise RuntimeError(f"Pinecone index '{name}' uses metric {stats.metric!r}, expected 'cosine'.")
-        print(f"✅ Pinecone index '{name}' ready ({stats.total_vector_count} vectors).")
+        logger.info("Pinecone index %r ready (%d vectors)", name, stats.total_vector_count)
 
     def upsert_chunks(self, user_id: str, records: list[ChunkRecord]) -> None:
         vectors = [

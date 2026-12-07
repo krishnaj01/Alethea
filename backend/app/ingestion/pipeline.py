@@ -1,3 +1,4 @@
+import logging
 import tempfile
 from pathlib import Path
 
@@ -9,6 +10,8 @@ from app.core.storage import storage
 from app.core.database import SessionLocal
 from app.core.vectorstore import ChunkRecord, chunk_id, vector_store
 from app.models import Document
+
+logger = logging.getLogger(__name__)
 
 
 def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: str):
@@ -26,7 +29,7 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
     db = SessionLocal()
     doc_row = db.query(Document).filter(Document.id == document_id).first()
     if doc_row is None:
-        print(f"⏭️ Document {document_id} was deleted before ingestion started; skipping.")
+        logger.info("Document %s was deleted before ingestion started; skipping", document_id)
         db.close()
         return
     filename = doc_row.filename
@@ -86,10 +89,10 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
             if not set_status(status="ready", page_count=page_count):
                 # Deleted while we were embedding: undo our upsert.
                 vector_store.delete_document(user_id, document_id)
-                print(f"🗑️ Document {document_id} was deleted during ingestion; removed its vectors.")
+                logger.info("Document %s was deleted during ingestion; removed its vectors", document_id)
                 return
 
-            print(f"✅ Ingested document {document_id}: {len(points)} chunks across pages.")
+            logger.info("Ingested document %s: %d chunks from %d pages", document_id, len(points), page_count)
         finally:
             Path(tmp_path).unlink(missing_ok=True)
 
@@ -99,9 +102,11 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
             # Most likely failed *because* it was deleted (e.g. the PDF is gone
             # from storage). Clean up any partial upsert and stop quietly.
             vector_store.delete_document(user_id, document_id)
-            print(f"🗑️ Document {document_id} was deleted during ingestion; cleaned up.")
+            logger.info("Document %s was deleted during ingestion; cleaned up", document_id)
             return
-        print(f"❌ Ingestion failed for document {document_id}: {exc}")
-        raise
+        # Logged once with the traceback; the "failed" status is what the user
+        # sees. Not re-raised: this is a background task, so there's no caller
+        # to handle it, and re-raising would only log the same error again.
+        logger.exception("Ingestion failed for document %s", document_id)
     finally:
         db.close()

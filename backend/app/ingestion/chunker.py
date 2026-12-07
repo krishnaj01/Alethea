@@ -1,5 +1,8 @@
+import logging
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
+
+logger = logging.getLogger(__name__)
 
 splitter = RecursiveCharacterTextSplitter(
     chunk_size=1000,
@@ -11,5 +14,5 @@ def chunk_documents(documents: list[Document]) -> list[Document]:
     preserves each source Document's metadata (including `page`, set by
     PyPDFLoader) onto every chunk it produces from that page, which is what
     lets us cite an exact page number later."""
-    print(f"🔍 Starting to chunk {len(documents)} page-documents...")
+    logger.debug("Chunking %d pages", len(documents))
     return splitter.split_documents(documents)

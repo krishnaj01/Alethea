@@ -10,9 +10,14 @@ class Settings(BaseSettings):
     or a .env file in the backend root (see .env.example)."""
 
     APP_NAME: str = "EnterpriseRAG Backend"
+    # DEBUG, INFO, WARNING or ERROR
+    LOG_LEVEL: str = "INFO"
 
     # --- LLM / embeddings ---
     OPENAI_API_KEY: str
+    # Model that writes the answers. (The embedding model is fixed in
+    # app/ingestion/embedder.py: changing it means re-embedding everything.)
+    OPENAI_CHAT_MODEL: str = "gpt-4o-mini"
 
     # --- Vector DB (Pinecone serverless index, dimension 1536, metric cosine) ---
     PINECONE_API_KEY: str
@@ -85,4 +90,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-print("✅ Settings loaded successfully.")
