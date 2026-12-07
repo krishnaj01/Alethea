@@ -1,7 +1,25 @@
+import re
+
 from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
 from app.rag.retriever import retrieve
+
+# Matches citation groups the model writes: [1], [1, 3], [2,4,5]. Adjacent
+# groups like [2][4] match separately.
+_CITATION_GROUP_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+
+
+def cited_markers(answer: str, max_marker: int) -> set[int]:
+    """Returns the source numbers the answer actually cites, ignoring any
+    number that isn't a real source (e.g. a stray [0] or [99])."""
+    markers = set()
+    for group in _CITATION_GROUP_RE.findall(answer):
+        for number in group.split(","):
+            n = int(number)
+            if 1 <= n <= max_marker:
+                markers.add(n)
+    return markers
 
 llm = ChatOpenAI(
     api_key=settings.OPENAI_API_KEY,
@@ -46,6 +64,9 @@ Answer (with inline [n] citation markers):"""
 
     print(f"✅ Generated response for the question: {question!r}")
 
+    # Only return sources the answer actually cites. Markers keep their
+    # original numbers so the chips match the [n] in the answer text.
+    used = cited_markers(response.content, max_marker=len(retrieved))
     citations = [
         {
             "marker": i + 1,
@@ -55,6 +76,7 @@ Answer (with inline [n] citation markers):"""
             "snippet": r["text"][:280],
         }
         for i, r in enumerate(retrieved)
+        if i + 1 in used
     ]
 
     return {"answer": response.content, "citations": citations}
