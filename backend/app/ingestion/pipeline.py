@@ -13,11 +13,29 @@ from app.models import Document
 
 def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: str):
     """Reads the PDF back out of storage, chunks it, embeds it, and stores
-    vectors in Pinecone (see app/core/vectorstore.py) with page-level provenance so answers can cite exactly where they came
-    from. Runs as a background task after upload."""
+    vectors in Pinecone (see app/core/vectorstore.py) with page-level
+    provenance so answers can cite exactly where they came from. Runs as a
+    background task after upload.
+
+    The user can delete the document (or its chat) while this is still
+    running. Status updates are therefore single UPDATE statements whose
+    row count tells us whether the document still exists; if it was deleted
+    mid-ingestion, the vectors we just wrote are removed again so nothing is
+    left orphaned in Pinecone."""
 
     db = SessionLocal()
     doc_row = db.query(Document).filter(Document.id == document_id).first()
+    if doc_row is None:
+        print(f"⏭️ Document {document_id} was deleted before ingestion started; skipping.")
+        db.close()
+        return
+    filename = doc_row.filename
+
+    def set_status(**values) -> bool:
+        """Updates the document row; returns False if it no longer exists."""
+        updated = db.query(Document).filter(Document.id == document_id).update(values)
+        db.commit()
+        return updated > 0
 
     try:
         # PyPDFLoader needs a real file on disk, regardless of storage
@@ -49,7 +67,7 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
                         "document_id": document_id,
                         "user_id": user_id,
                         "chat_id": chat_id,
-                        "filename": doc_row.filename if doc_row else Path(storage_key).name,
+                        "filename": filename,
                         # PyPDFLoader's page is 0-indexed; store a human-friendly 1-indexed page too
                         "page": chunk.metadata.get("page", 0),
                         "page_display": chunk.metadata.get("page", 0) + 1,
@@ -60,20 +78,26 @@ def ingest_document(document_id: str, user_id: str, chat_id: str, storage_key: s
             ]
             vector_store.upsert_chunks(user_id, points)
 
-            if doc_row:
-                doc_row.status = "ready"
-                doc_row.page_count = len({c.metadata.get("page", 0) for c in chunks})
-                db.commit()
+            page_count = len({c.metadata.get("page", 0) for c in chunks})
+            if not set_status(status="ready", page_count=page_count):
+                # Deleted while we were embedding: undo our upsert.
+                vector_store.delete_document(user_id, document_id)
+                print(f"🗑️ Document {document_id} was deleted during ingestion; removed its vectors.")
+                return
 
             print(f"✅ Ingested document {document_id}: {len(points)} chunks across pages.")
         finally:
             Path(tmp_path).unlink(missing_ok=True)
 
     except Exception as exc:
+        db.rollback()
+        if not set_status(status="failed"):
+            # Most likely failed *because* it was deleted (e.g. the PDF is gone
+            # from storage). Clean up any partial upsert and stop quietly.
+            vector_store.delete_document(user_id, document_id)
+            print(f"🗑️ Document {document_id} was deleted during ingestion; cleaned up.")
+            return
         print(f"❌ Ingestion failed for document {document_id}: {exc}")
-        if doc_row:
-            doc_row.status = "failed"
-            db.commit()
         raise
     finally:
         db.close()
