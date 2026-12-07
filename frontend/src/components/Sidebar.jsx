@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FiPlus, FiLogOut, FiEdit2, FiCheck, FiX, FiMessageSquare } from 'react-icons/fi'
+import { FiPlus, FiLogOut, FiEdit2, FiCheck, FiX, FiMessageSquare, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import AletheaLogo from './AletheaLogo.jsx'
@@ -11,6 +11,7 @@ export default function Sidebar({
   onNewChat,
   onSelectChat,
   onRenameChat,
+  onDeleteChat,
 }) {
   const { user, logout } = useAuth()
   const [editingChatId, setEditingChatId] = useState(null)
@@ -125,13 +126,27 @@ export default function Sidebar({
                   <FiMessageSquare size={14} className={`shrink-0 ${isActive ? 'text-accent' : 'text-ink-muted'}`} />
                   <span className="truncate">{c.title || 'New chat'}</span>
                 </div>
-                <button
-                  onClick={(e) => handleStartRename(e, c)}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-ink transition-opacity"
-                  title="Rename chat"
-                >
-                  <FiEdit2 size={13} />
-                </button>
+                <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <button
+                    onClick={(e) => handleStartRename(e, c)}
+                    className="p-1 text-ink-muted hover:text-ink"
+                    title="Rename chat"
+                    aria-label="Rename chat"
+                  >
+                    <FiEdit2 size={13} />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDeleteChat?.(c)
+                    }}
+                    className="p-1 text-ink-muted hover:text-red-500"
+                    title="Delete chat"
+                    aria-label="Delete chat"
+                  >
+                    <FiTrash2 size={13} />
+                  </button>
+                </div>
               </div>
             )
           })}

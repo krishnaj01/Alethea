@@ -7,6 +7,7 @@ import {
   FiLoader,
   FiLock,
   FiCheckCircle,
+  FiTrash2,
 } from 'react-icons/fi'
 import MessageBubble from './MessageBubble.jsx'
 import UploadButton from './UploadButton.jsx'
@@ -33,6 +34,7 @@ export default function ChatWindow({
   onCitationClick,
   onUploaded,
   onSelectDocument,
+  onDeleteDocument,
 }) {
   const [input, setInput] = useState('')
   const [showDocsMenu, setShowDocsMenu] = useState(false)
@@ -122,27 +124,42 @@ export default function ChatWindow({
                   </p>
                 ) : (
                   documents.map((d) => (
-                    <button
+                    <div
                       key={d.id}
-                      onClick={() => {
-                        onSelectDocument?.(d.id)
-                        setShowDocsMenu(false)
-                      }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs transition-all hover:bg-surface-raised"
-                      title={`Click to view ${d.filename}`}
+                      className="group flex w-full items-center gap-1 rounded-xl text-xs transition-all hover:bg-surface-raised"
                     >
-                      <FiFileText size={14} className="shrink-0 text-accent" />
-                      <span className="flex-1 truncate text-ink font-medium">{d.filename}</span>
-                      <span
-                        className={`shrink-0 flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${STATUS_STYLES[d.status] || ''
-                          }`}
+                      <button
+                        onClick={() => {
+                          onSelectDocument?.(d.id)
+                          setShowDocsMenu(false)
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left"
+                        title={`Click to view ${d.filename}`}
                       >
-                        {d.status === 'processing' && (
-                          <FiLoader size={10} className="animate-spin" />
-                        )}
-                        {d.status}
-                      </span>
-                    </button>
+                        <FiFileText size={14} className="shrink-0 text-accent" />
+                        <span className="flex-1 truncate text-ink font-medium">{d.filename}</span>
+                        <span
+                          className={`shrink-0 flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${STATUS_STYLES[d.status] || ''
+                            }`}
+                        >
+                          {d.status === 'processing' && (
+                            <FiLoader size={10} className="animate-spin" />
+                          )}
+                          {d.status}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowDocsMenu(false)
+                          onDeleteDocument?.(d)
+                        }}
+                        className="mr-1 shrink-0 rounded-lg p-1.5 text-ink-muted opacity-0 transition-opacity hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
+                        title={`Delete ${d.filename}`}
+                        aria-label={`Delete ${d.filename}`}
+                      >
+                        <FiTrash2 size={13} />
+                      </button>
+                    </div>
                   ))
                 )}
               </div>

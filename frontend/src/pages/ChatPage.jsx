@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import Sidebar from '../components/Sidebar.jsx'
 import ChatWindow from '../components/ChatWindow.jsx'
 import PDFViewer from '../components/PDFViewer.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 import { api } from '../api/client'
 
 export default function ChatPage() {
@@ -19,6 +20,9 @@ export default function ChatPage() {
 
   const [viewerDocId, setViewerDocId] = useState(null)
   const [viewerPage, setViewerPage] = useState(null)
+
+  // { type: 'chat' | 'document', item } while a delete confirmation is open
+  const [pendingDelete, setPendingDelete] = useState(null)
 
   const loadChats = useCallback(() => {
     api.get('/chats').then((res) => setChats(res.data)).catch(() => { })
@@ -158,6 +162,53 @@ export default function ChatPage() {
     }
   }
 
+  // Opening the confirm dialog; the actual delete runs from its Delete button
+  // (see deleteDialog below), so errors show inside the dialog for a retry.
+  const handleDeleteChat = (chat) => setPendingDelete({ type: 'chat', item: chat })
+  const handleDeleteDocument = (doc) => setPendingDelete({ type: 'document', item: doc })
+  const closeDeleteDialog = useCallback(() => setPendingDelete(null), [])
+
+  const deleteChat = async (chat) => {
+    await api.delete(`/chats/${chat.id}`) // throws -> dialog shows the error
+    setChats((prev) => prev.filter((c) => c.id !== chat.id))
+    if (chat.id === chatId) handleNewChat()
+    loadChats()
+  }
+
+  const deleteDocument = async (doc) => {
+    await api.delete(`/documents/${doc.id}`)
+    setDocuments((prev) => prev.filter((d) => d.id !== doc.id))
+    if (viewerDocId === doc.id) setViewerDocId(null)
+    loadDocuments()
+  }
+
+  const deleteDialog =
+    pendingDelete?.type === 'chat'
+      ? {
+          title: 'Delete chat?',
+          message: (
+            <>
+              <span className="font-medium text-ink">“{pendingDelete.item.title || 'New chat'}”</span>, its
+              messages and its uploaded PDFs will be permanently deleted.
+            </>
+          ),
+          confirmLabel: 'Delete chat',
+          onConfirm: () => deleteChat(pendingDelete.item),
+        }
+      : pendingDelete?.type === 'document'
+        ? {
+            title: 'Delete document?',
+            message: (
+              <>
+                <span className="font-medium text-ink">{pendingDelete.item.filename}</span> will be permanently
+                deleted and no longer used for answers.
+              </>
+            ),
+            confirmLabel: 'Delete document',
+            onConfirm: () => deleteDocument(pendingDelete.item),
+          }
+        : null
+
   const handleCitationClick = (documentId, page) => {
     if (!documentId) return
     setViewerDocId(documentId)
@@ -180,6 +231,7 @@ export default function ChatPage() {
         onNewChat={handleNewChat}
         onSelectChat={handleSelectChat}
         onRenameChat={handleRenameChat}
+        onDeleteChat={handleDeleteChat}
       />
 
       <ChatWindow
@@ -196,6 +248,7 @@ export default function ChatPage() {
         onUploaded={handleUploaded}
         onCitationClick={handleCitationClick}
         onSelectDocument={handleSelectDocument}
+        onDeleteDocument={handleDeleteDocument}
       />
 
       {viewerDocId && (
@@ -206,6 +259,15 @@ export default function ChatPage() {
           onClose={() => setViewerDocId(null)}
         />
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteDialog)}
+        title={deleteDialog?.title}
+        message={deleteDialog?.message}
+        confirmLabel={deleteDialog?.confirmLabel}
+        onConfirm={deleteDialog?.onConfirm}
+        onClose={closeDeleteDialog}
+      />
     </div>
   )
 }
