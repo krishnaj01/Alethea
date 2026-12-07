@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.core.filenames import clean_display_name, storage_safe_name
 from app.core.storage import storage
 from app.ingestion.pipeline import ingest_document
 from app.models import User, Document, Chat
@@ -26,7 +27,7 @@ async def _read_and_validate_pdf(file: UploadFile) -> bytes:
     at the start of the file can't be faked without breaking the file."""
 
     if file.content_type not in ("application/pdf", "application/octet-stream") and \
-            not file.filename.lower().endswith(".pdf"):
+            not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported right now.")
 
     buffer = io.BytesIO()
@@ -68,20 +69,22 @@ async def upload_document(
     db: Session = Depends(get_db),
 ):
     validated_buffer = await _read_and_validate_pdf(file)
+    # The client-supplied name is untrusted: clean it once, use it everywhere
+    filename = clean_display_name(file.filename)
 
     if chat_id:
         chat_row = db.query(Chat).filter(Chat.id == chat_id, Chat.owner_id == user.id).first()
         if not chat_row:
             raise HTTPException(status_code=404, detail="Chat not found")
     else:
-        chat_row = Chat(owner_id=user.id, title=file.filename[:60])
+        chat_row = Chat(owner_id=user.id, title=filename[:60])
         db.add(chat_row)
         db.commit()
         db.refresh(chat_row)
 
     active_chat_id = chat_row.id
     document_id = str(uuid.uuid4())
-    storage_key = f"{user.id}/{active_chat_id}/{document_id}/{file.filename}"
+    storage_key = f"{user.id}/{active_chat_id}/{document_id}/{storage_safe_name(filename)}"
 
     # Save the validated bytes through the storage abstraction (local disk
     # in dev, S3-compatible object storage in production -- see
@@ -92,7 +95,7 @@ async def upload_document(
         id=document_id,
         owner_id=user.id,
         chat_id=active_chat_id,
-        filename=file.filename,
+        filename=filename,
         storage_key=storage_key,
         status="processing",
     )

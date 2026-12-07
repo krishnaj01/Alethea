@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.core.filenames import content_disposition
 from app.core.storage import storage
 from app.core.vectorstore import vector_store
 from app.models import User, Document
@@ -74,5 +75,6 @@ def get_document_file(document_id: str, user: User = Depends(get_current_user), 
     return Response(
         content=data,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+        # Built safely: doc.filename can contain quotes or non-ASCII characters
+        headers={"Content-Disposition": content_disposition(doc.filename)},
     )
