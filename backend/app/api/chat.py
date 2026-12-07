@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models import User, Chat, Message
+from app.api.documents import purge_document_data
 from app.rag.chain import ask_question
 
 router = APIRouter()
@@ -95,6 +96,22 @@ def rename_chat(
     db.commit()
     db.refresh(chat_row)
     return {"id": chat_row.id, "title": chat_row.title}
+
+
+@router.delete("/chats/{chat_id}")
+def delete_chat(chat_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Deletes a chat with all its messages and documents (vectors + files)."""
+    chat_row = db.query(Chat).filter(Chat.id == chat_id, Chat.owner_id == user.id).first()
+    if chat_row is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+
+    # External data first (see purge_document_data); then one DB delete, which
+    # cascades to the chat's messages and document rows.
+    for doc in chat_row.documents:
+        purge_document_data(doc)
+    db.delete(chat_row)
+    db.commit()
+    return {"message": "deleted"}
 
 
 @router.get("/chats/{chat_id}/messages")
