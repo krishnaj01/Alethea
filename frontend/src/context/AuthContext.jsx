@@ -45,15 +45,17 @@ export function AuthProvider({ children }) {
   // credentialResponse comes from @react-oauth/google -- it contains a
   // Google ID token that we hand to our backend to verify and exchange
   // for our own session JWT.
+  // Throws on failure so the login page can show what went wrong.
   const loginWithGoogle = async (credentialResponse) => {
     const res = await api.post('/auth/google', {
       id_token: credentialResponse.credential,
     })
-    if (res.data?.access_token && res.data?.user) {
-      localStorage.setItem('access_token', res.data.access_token)
-      localStorage.setItem('user', JSON.stringify(res.data.user))
-      setUser(res.data.user)
+    if (!res.data?.access_token || !res.data?.user) {
+      throw new Error('The server sent an unexpected sign-in response.')
     }
+    localStorage.setItem('access_token', res.data.access_token)
+    localStorage.setItem('user', JSON.stringify(res.data.user))
+    setUser(res.data.user)
   }
 
   const logout = () => {

@@ -17,10 +17,13 @@ api.interceptors.request.use((config) => {
 })
 
 // If the session token expires/is invalid, bounce back to the login screen.
+// Not for the login request itself: a 401 there means "sign-in rejected",
+// and the login page needs to show that error instead of being reloaded.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const isLoginRequest = error.config?.url === '/auth/google'
+    if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem('access_token')
       localStorage.removeItem('user')
       window.location.href = '/login'
