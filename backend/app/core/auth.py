@@ -12,10 +12,14 @@ Auth flow:
    We do NOT re-verify with Google on every request -- that would be slow
    and add an external dependency to every call. Our JWT is the session.
 """
+import re
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from google.auth import exceptions as google_exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from jose import JWTError, jwt
@@ -27,13 +31,65 @@ from app.models import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# (connect, read) seconds for fetching Google's public signing certs. Without
+# this, google-auth waits up to 120s, so a network hiccup looks like a login
+# request that hangs forever instead of a clear error.
+GOOGLE_CERTS_TIMEOUT = (5, 10)
+# Used when Google's response has no Cache-Control max-age (it normally does,
+# typically several hours -- the certs rotate rarely).
+GOOGLE_CERTS_DEFAULT_TTL_SECONDS = 60 * 60
+
+_MAX_AGE_RE = re.compile(r"max-age=(\d+)")
+
+
+class _CachingGoogleRequest(google_requests.Request):
+    """google-auth transport that applies a timeout to every call and caches
+    successful GET responses (i.e. Google's public certs) for as long as
+    Google's Cache-Control header allows. verify_oauth2_token otherwise
+    re-downloads the certs on every single login."""
+
+    def __init__(self):
+        super().__init__()
+        self._cache: dict[str, tuple[float, object]] = {}  # url -> (expires_at, response)
+        self._lock = threading.Lock()
+
+    def __call__(self, url, method="GET", body=None, headers=None, timeout=None, **kwargs):
+        timeout = timeout or GOOGLE_CERTS_TIMEOUT
+        if method != "GET":
+            return super().__call__(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
+
+        now = time.monotonic()
+        with self._lock:
+            cached = self._cache.get(url)
+            if cached and cached[0] > now:
+                return cached[1]
+
+        response = super().__call__(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
+
+        if response.status == 200:
+            match = _MAX_AGE_RE.search(response.headers.get("cache-control", ""))
+            ttl = int(match.group(1)) if match else GOOGLE_CERTS_DEFAULT_TTL_SECONDS
+            with self._lock:
+                self._cache[url] = (now + ttl, response)
+
+        return response
+
+
+_google_request = _CachingGoogleRequest()
+
 
 def verify_google_id_token(token: str) -> dict:
     """Verifies a Google ID token and returns its decoded claims.
-    Raises HTTPException(401) if invalid or not issued for our client."""
+    Raises HTTPException(401) if invalid or not issued for our client,
+    or 503 if Google's signing certs couldn't be fetched."""
     try:
         claims = id_token.verify_oauth2_token(
-            token, google_requests.Request(), settings.GOOGLE_CLIENT_ID
+            token, _google_request, settings.GOOGLE_CLIENT_ID
+        )
+    except google_exceptions.TransportError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Couldn't reach Google to verify sign-in, please try again: {exc}",
         )
     except ValueError as exc:
         raise HTTPException(status_code=401, detail=f"Invalid Google token: {exc}")
