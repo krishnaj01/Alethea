@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
-import { FiFileText } from 'react-icons/fi'
+import { FiFileText, FiSlash } from 'react-icons/fi'
 import CodeBlock from './CodeBlock.jsx'
 
 function preprocessLatex(content) {
@@ -47,7 +47,7 @@ const assistantMarkdownComponents = {
   ),
 }
 
-export default function MessageBubble({ message, onCitationClick }) {
+export default function MessageBubble({ message, onCitationClick, availableDocIds = null }) {
   const isUser = message.role === 'user'
   const processedContent = useMemo(
     () => (isUser ? '' : preprocessLatex(message.content)),
@@ -79,17 +79,37 @@ export default function MessageBubble({ message, onCitationClick }) {
 
         {!isUser && message.citations?.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-3">
-            {message.citations.map((c) => (
-              <button
-                key={c.marker}
-                onClick={() => onCitationClick?.(c.document_id, c.page)}
-                title={c.snippet}
-                className="flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent transition-all hover:bg-accent hover:text-white"
-              >
-                <FiFileText size={11} />
-                [{c.marker}] {c.filename} · p.{c.page}
-              </button>
-            ))}
+            {message.citations.map((c) => {
+              // availableDocIds is null until the chat's documents have loaded
+              const isDeleted = Boolean(availableDocIds && c.document_id && !availableDocIds.has(c.document_id))
+
+              if (isDeleted) {
+                return (
+                  <button
+                    key={c.marker}
+                    type="button"
+                    disabled
+                    title={`This document was deleted.\n\n${c.snippet || ''}`}
+                    className="flex cursor-not-allowed items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-ink-muted"
+                  >
+                    <FiSlash size={11} />
+                    [{c.marker}] <span className="line-through">{c.filename}</span> · document deleted
+                  </button>
+                )
+              }
+
+              return (
+                <button
+                  key={c.marker}
+                  onClick={() => onCitationClick?.(c.document_id, c.page)}
+                  title={c.snippet}
+                  className="flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent transition-all hover:bg-accent hover:text-white"
+                >
+                  <FiFileText size={11} />
+                  [{c.marker}] {c.filename} · p.{c.page}
+                </button>
+              )
+            })}
           </div>
         )}
       </div>

@@ -35,6 +35,7 @@ export default function ChatWindow({
   onUploaded,
   onSelectDocument,
   onDeleteDocument,
+  availableDocIds = null,
 }) {
   const [input, setInput] = useState('')
   const [showDocsMenu, setShowDocsMenu] = useState(false)
@@ -199,7 +200,7 @@ export default function ChatWindow({
           </div>
         )}
         {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} onCitationClick={onCitationClick} />
+          <MessageBubble key={m.id} message={m} onCitationClick={onCitationClick} availableDocIds={availableDocIds} />
         ))}
         {sending && (
           <div className="flex justify-start">

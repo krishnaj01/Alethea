@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Sidebar from '../components/Sidebar.jsx'
 import ChatWindow from '../components/ChatWindow.jsx'
@@ -12,6 +12,10 @@ export default function ChatPage() {
 
   const [chats, setChats] = useState([])
   const [documents, setDocuments] = useState([])
+  // Which chat `documents` was last loaded from the server for. Until it
+  // matches the open chat we don't know which documents exist, so citations
+  // must not be marked as deleted yet.
+  const [docsLoadedFor, setDocsLoadedFor] = useState(null)
   const [messages, setMessages] = useState([])
   const [sending, setSending] = useState(false)
 
@@ -34,9 +38,19 @@ export default function ChatPage() {
       return
     }
     api.get('/documents', { params: { chat_id: chatId } })
-      .then((res) => setDocuments(res.data))
+      .then((res) => {
+        setDocuments(res.data)
+        setDocsLoadedFor(chatId)
+      })
       .catch(() => { })
   }, [chatId])
+
+  // Ids of the documents that still exist in this chat, or null while unknown.
+  // Citations pointing at any other id are shown as "deleted".
+  const availableDocIds = useMemo(
+    () => (docsLoadedFor === chatId ? new Set(documents.map((d) => d.id)) : null),
+    [documents, docsLoadedFor, chatId]
+  )
 
   useEffect(() => {
     loadChats()
@@ -201,7 +215,7 @@ export default function ChatPage() {
             message: (
               <>
                 <span className="font-medium text-ink">{pendingDelete.item.filename}</span> will be permanently
-                deleted and no longer used for answers.
+                deleted and no longer used for answers. Citations to it in earlier answers will show as deleted.
               </>
             ),
             confirmLabel: 'Delete document',
@@ -249,6 +263,7 @@ export default function ChatPage() {
         onCitationClick={handleCitationClick}
         onSelectDocument={handleSelectDocument}
         onDeleteDocument={handleDeleteDocument}
+        availableDocIds={availableDocIds}
       />
 
       {viewerDocId && (
